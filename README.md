@@ -17,8 +17,8 @@ The whole game is one file, `index.html`. Keep the two copies identical:
     npx wrangler login
     npx wrangler deploy
 
-To serve it at mattslote.com/highroller, the domain has to be on the same Cloudflare account; then uncomment the
-`routes` line in `relay/wrangler.toml` and deploy again. Cloudflare can also deploy automatically from this repo
+`relay/wrangler.toml` routes `mattslote.com/highroller*` to the Worker (mattslote.com uses Cloudflare nameservers).
+Only that path is affected; the rest of the domain is untouched. Cloudflare can also deploy automatically from this repo
 (Workers & Pages, Connect to Git, root directory `relay`).
 
 ## Build the app
