@@ -1846,7 +1846,8 @@ if (typeof module !== 'undefined') module.exports = HR;
       var h = '<div class="sheet-bg" data-a="L:online"></div><div class="sheet"><div class="grab"></div><h3>Play online</h3><p class="note" style="margin-top:0">Friends join with a 4-letter code from any phone, iPhone or Android. Needs an internet connection.</p>';
       h += '<label class="lbl">Your name</label><input class="txt" type="text" maxlength="14" data-lin="name" value="' + esc(o.name) + '" autocapitalize="words">';
       if (!env.serverFixed) h += '<label class="lbl">Server</label><input class="txt" type="text" data-lin="server" value="' + esc(o.server) + '" placeholder="mattslote.com/highroller" autocapitalize="none" autocorrect="off" spellcheck="false">';
-      h += '<button class="btn p wide" data-a="L:onhost" style="margin-top:16px">' + (o.busy === 'host' ? 'Opening table…' : 'Host a table') + '</button>';
+      h += '<label class="lbl">Table code <span style="text-transform:none;letter-spacing:0">(optional, 3 to 8 letters or numbers)</span></label><input class="txt code" type="text" maxlength="8" data-lin="mycode" value="' + esc(o.mycode || '') + '" placeholder="RANDOM" autocapitalize="characters" autocorrect="off" spellcheck="false">';
+      h += '<button class="btn p wide" data-a="L:onhost" style="margin-top:14px">' + (o.busy === 'host' ? 'Opening table…' : 'Host a table') + '</button>';
       h += '<label class="lbl" style="margin-top:18px">Or join a friend\'s table</label><div class="row"><input class="txt code" type="text" maxlength="60" data-lin="code" value="' + esc(o.code || '') + '" placeholder="CODE" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" data-a="L:onjoin" style="flex:none;width:96px">' + (o.busy === 'join' ? '…' : 'Join') + '</button></div>';
       if (o.err) h += '<p class="errl">' + esc(o.err) + '</p>';
       return h + '</div>';
@@ -2373,8 +2374,12 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (a === 'L:onhost' || a === 'L:onjoin') {
         var o = loc.on = loc.on || {}, rd = function (k) { var e = root.querySelector('[data-lin="' + k + '"]'); return e ? e.value.trim() : (o[k] || ''); };
         o.name = rd('name'); o.server = env.serverFixed ? env.server : rd('server'); var rc = rd('code'); if (rc.indexOf('/') >= 0) { o.server = o.server || rc; o.code = lkc(rc) || lkc(rc + '/'); if (!env.serverFixed && !rd('server')) o.server = rc; } else o.code = rc.toUpperCase().replace(/[^A-Z0-9]/g, ''); o.err = '';
-        if (!o.code) o.code = lkc(o.server);
+        if (!o.code && a === 'L:onjoin') o.code = lkc(o.server);
         var role = a === 'L:onhost' ? 'host' : 'guest'; try { document.activeElement.blur(); } catch (e) {}
+        if (role === 'host') {
+          o.mycode = rd('mycode').toUpperCase().replace(/[^A-Z0-9]/g, ''); o.code = o.mycode;
+          if (o.mycode && o.mycode.length < 3) { o.err = 'Table codes need at least 3 letters or numbers.'; render(); return true; }
+        }
         if (role === 'guest' && o.code.length < 3) { o.err = 'Type the table code first.'; render(); return true; }
         o.busy = role === 'host' ? 'host' : 'join'; render();
         env.goOnline({ role: role, code: o.code, name: o.name, server: o.server }, function (err) { o.busy = ''; o.err = err || ''; render(); });
@@ -2549,7 +2554,7 @@ if (typeof module !== 'undefined') module.exports = HR;
   }
   function linkCode(v) { var m = /\/highroller\/([A-Za-z0-9]{3,8})\/?(?:[?#]|$)/i.exec(v || ''); return m ? m[1].toUpperCase() : ''; }
   function goOnline(o, cb) {
-    if (!o.code) o.code = linkCode(o.server);
+    if (!o.code && o.role !== 'host') o.code = linkCode(o.server);
     var server = cleanServer(o.server) || defServer();
     if (!server) { cb('Type the server address first.'); return; }
     var name = (o.name || '').trim().slice(0, 14) || 'Player';
@@ -2560,10 +2565,11 @@ if (typeof module !== 'undefined') module.exports = HR;
       C.open(o.role === 'host', function (err) {
         if (!err) { window.Coop = C; var old = document.getElementById('app'), n = old.cloneNode(false); old.parentNode.replaceChild(n, old); boot(C); return; }
         if (o.role === 'host' && left > 0) { go(newCode(), left - 1); return; }
-        cb(o.role === 'host' ? "Couldn't reach the server. Check the address and your connection." : "Couldn't join. Check the code and your connection.");
+        cb(o.role === 'host' ? (custom ? "Couldn't open that table. The code may already be in use, or the server can't be reached. Try another code." : "Couldn't reach the server. Check the address and your connection.") : "Couldn't join. Check the code and your connection.");
       });
     }
-    go(o.role === 'host' ? newCode() : o.code, 4);
+    var custom = o.role === 'host' && o.code;
+    go(o.role === 'host' ? (o.code || newCode()) : o.code, custom ? 0 : 4);
   }
 
   function boot(C0) {
