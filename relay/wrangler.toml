@@ -1,0 +1,20 @@
+name = "high-roller"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# To serve the game and invite links at mattslote.com/highroller, the domain must be on this Cloudflare account.
+# Then uncomment the next two lines and run `npx wrangler deploy` again.
+# routes = [{ pattern = "mattslote.com/highroller*", zone_name = "mattslote.com" }]
