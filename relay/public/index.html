@@ -1838,6 +1838,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       var chips = V.phase === 'play' ? '<span class="stack" title="Your chips">' + fmt(V.mine.chips) + '</span>' : '';
       return '<header><div class="hrow">' + left + '<span class="sp"></span>' + chips + '<button class="ib" data-a="L:menu" aria-label="Menu">☰</button></div>' + sub + '</header>';
     }
+    function lkc(v) { var m = /\/highroller\/([A-Za-z0-9]{3,8})\/?(?:[?#]|$)/i.exec(v || ''); return m ? m[1].toUpperCase() : ''; }
     function onlineSheet() {
       var o = loc.on = loc.on || {}, me0 = V.people.filter(function (p) { return p.id === V.me; })[0];
       if (o.name === undefined) { var nm = me0 ? me0.name : ''; o.name = /^(You|Host|Player)$/.test(nm) ? (env.savedName || '') : nm; }
@@ -1846,7 +1847,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       h += '<label class="lbl">Your name</label><input class="txt" type="text" maxlength="14" data-lin="name" value="' + esc(o.name) + '" autocapitalize="words">';
       if (!env.serverFixed) h += '<label class="lbl">Server</label><input class="txt" type="text" data-lin="server" value="' + esc(o.server) + '" placeholder="mattslote.com/highroller" autocapitalize="none" autocorrect="off" spellcheck="false">';
       h += '<button class="btn p wide" data-a="L:onhost" style="margin-top:16px">' + (o.busy === 'host' ? 'Opening table…' : 'Host a table') + '</button>';
-      h += '<label class="lbl" style="margin-top:18px">Or join a friend\'s table</label><div class="row"><input class="txt code" type="text" maxlength="8" data-lin="code" value="' + esc(o.code || '') + '" placeholder="CODE" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" data-a="L:onjoin" style="flex:none;width:96px">' + (o.busy === 'join' ? '…' : 'Join') + '</button></div>';
+      h += '<label class="lbl" style="margin-top:18px">Or join a friend\'s table</label><div class="row"><input class="txt code" type="text" maxlength="60" data-lin="code" value="' + esc(o.code || '') + '" placeholder="CODE" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" data-a="L:onjoin" style="flex:none;width:96px">' + (o.busy === 'join' ? '…' : 'Join') + '</button></div>';
       if (o.err) h += '<p class="errl">' + esc(o.err) + '</p>';
       return h + '</div>';
     }
@@ -2371,7 +2372,8 @@ if (typeof module !== 'undefined') module.exports = HR;
       }
       if (a === 'L:onhost' || a === 'L:onjoin') {
         var o = loc.on = loc.on || {}, rd = function (k) { var e = root.querySelector('[data-lin="' + k + '"]'); return e ? e.value.trim() : (o[k] || ''); };
-        o.name = rd('name'); o.server = env.serverFixed ? env.server : rd('server'); o.code = rd('code').toUpperCase().replace(/[^A-Z0-9]/g, ''); o.err = '';
+        o.name = rd('name'); o.server = env.serverFixed ? env.server : rd('server'); var rc = rd('code'); if (rc.indexOf('/') >= 0) { o.server = o.server || rc; o.code = lkc(rc) || lkc(rc + '/'); if (!env.serverFixed && !rd('server')) o.server = rc; } else o.code = rc.toUpperCase().replace(/[^A-Z0-9]/g, ''); o.err = '';
+        if (!o.code) o.code = lkc(o.server);
         var role = a === 'L:onhost' ? 'host' : 'guest'; try { document.activeElement.blur(); } catch (e) {}
         if (role === 'guest' && o.code.length < 3) { o.err = 'Type the table code first.'; render(); return true; }
         o.busy = role === 'host' ? 'host' : 'join'; render();
@@ -2539,8 +2541,16 @@ if (typeof module !== 'undefined') module.exports = HR;
     return C;
   }
 
+  /* accepts "host", "host/highroller" or a whole pasted invite link; keeps only the part the relay lives at */
+  function cleanServer(v) {
+    v = (v || '').trim().replace(/^[a-z]+:\/\//i, '').split(/[?#]/)[0].replace(/\/+$/, '');
+    var m = /^([^\/]+)(\/highroller)?/i.exec(v);
+    return m ? m[1] + (m[2] ? '/highroller' : '') : '';
+  }
+  function linkCode(v) { var m = /\/highroller\/([A-Za-z0-9]{3,8})\/?(?:[?#]|$)/i.exec(v || ''); return m ? m[1].toUpperCase() : ''; }
   function goOnline(o, cb) {
-    var server = (o.server || '').trim().replace(/^[a-z]+:\/\//i, '').replace(/\/+$/, '') || defServer();
+    if (!o.code) o.code = linkCode(o.server);
+    var server = cleanServer(o.server) || defServer();
     if (!server) { cb('Type the server address first.'); return; }
     var name = (o.name || '').trim().slice(0, 14) || 'Player';
     ls('hr_name', name); ls('hr_server', server);
