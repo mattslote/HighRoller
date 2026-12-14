@@ -2145,7 +2145,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       }).join('');
       var n = T.seats.length, dense = n > 9, w = dense ? 58 : 76, sh = dense ? 84 : 122, draw = T.mode === 'draw';
       var rot = 0; T.seats.forEach(function (s, i) { if (s.pid === me) rot = i; });
-      var H0 = dense ? 580 : n > 6 ? 490 : n > 4 ? 440 : 370;
+      var H0 = dense ? 580 : n > 6 ? 490 : 440;
       var center = '<div class="pot"><small>Pot</small><b>' + fmt(T.pot) + '</b></div>' + potPile(T);
       if (!draw) { center += '<div class="board">'; for (var i = 0; i < 5; i++) center += T.board[i] ? card(T.board[i], 'bs') : (T.extra && T.extra[i - T.board.length] ? card(T.extra[i - T.board.length], 'bs ghost') : (T.canRunout ? '<button class="pc bs empty tap" data-a="runout" aria-label="Show the rest of the board"></button>' : '<span class="pc bs empty"></span>')); center += '</div>'; }
       if (T.ui === 'wait') center += '<p class="note c">' + esc(T.note || 'Waiting for players') + '</p>';
