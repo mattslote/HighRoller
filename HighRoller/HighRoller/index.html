@@ -902,10 +902,10 @@ if (typeof module !== 'undefined') module.exports = HR;
         if (ms) {
           var pk = st0.poker, nt = ms.won + (ms.ref || 0) - ms.total;
           pk.hands++; pk.net += nt; trailAdd(pk, nt);
-          if (ms.won > 0) { pk.won++; if (ms.won > pk.big) pk.big = ms.won; }
+          if (nt > 0) { pk.won++; if (nt > pk.big) pk.big = nt; }
           if (ms.folded) pk.folded++;
-          else if (reveal) { pk.sd++; if (ms.won > 0) pk.sdWon++; if (ms.score && (!pk.best || H.cmp(ms.score, pk.best) > 0)) { pk.best = ms.score; pk.bestN = H.handName(ms.score); } }
-          if (ms.allin && reveal && !ms.folded) { pk.allin++; if (ms.won > 0) pk.allinWon++; }
+          else if (reveal) { pk.sd++; if (nt > 0) pk.sdWon++; if (ms.score && (!pk.best || H.cmp(ms.score, pk.best) > 0)) { pk.best = ms.score; pk.bestN = H.handName(ms.score); } }
+          if (ms.allin && !ms.folded) { pk.allin++; if (nt > 0) pk.allinWon++; }
           persist();
         }
       } catch (e) {}
@@ -1881,8 +1881,8 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (pk.hands) {
         any = true;
         h += '<h3>Poker</h3><div class="stg">' + tile('Hands', pk.hands) + tile('Won', pk.won + ' · ' + pct(pk.won, pk.hands)) + tile('Net', sg(pk.net), ncls(pk.net)) +
-          tile('Biggest pot won', pk.big ? fmt(pk.big) : '–') + tile('Showdowns won', pk.sd ? pk.sdWon + '/' + pk.sd : '–') + tile('Folded', pct(pk.folded, pk.hands)) +
-          tile('All-ins won', pk.allin ? pk.allinWon + '/' + pk.allin : '–') + tile('Won w/o showdown', pk.won - pk.sdWon) + tile('Best hand', pk.bestN ? esc(pk.bestN) : '–', 'sm') + '</div>' + '<div class="card" style="padding:8px 10px"><small class="dim">Chips won/lost, last ' + pk.trail.length + ' hands</small>' + spark(pk.trail) + '</div>';
+          tile('Biggest win', pk.big ? fmt(pk.big) : '–') + tile('Showdowns won', pk.sd ? pk.sdWon + '/' + pk.sd : '–') + tile('Folded', pct(pk.folded, pk.hands)) +
+          tile('All-ins won', pk.allin ? pk.allinWon + '/' + pk.allin : '–') + tile('Won w/o showdown', Math.max(0, pk.won - pk.sdWon)) + tile('Best hand', pk.bestN ? esc(pk.bestN) : '–', 'sm') + '</div>' + '<div class="card" style="padding:8px 10px"><small class="dim">Chips won/lost, last ' + pk.trail.length + ' hands</small>' + spark(pk.trail) + '</div>';
       }
       if (bj.rounds) {
         any = true;
@@ -1891,7 +1891,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       }
       if (rl.spins) {
         any = true;
-        h += '<h3>Roulette</h3><div class="stg">' + tile('Spins', rl.spins) + tile('Winning spins', pct(rl.wins, rl.spins)) + tile('Net', sg(rl.net), ncls(rl.net)) +
+        h += '<h3>Roulette</h3><div class="stg">' + tile('Spins', rl.spins) + tile('Profitable spins', pct(rl.wins, rl.spins)) + tile('Net', sg(rl.net), ncls(rl.net)) +
           tile('Wagered', fmt(rl.wagered)) + tile('Biggest hit', rl.big ? fmt(rl.big) : '–') + tile('Straight-ups hit', rl.straight ? rl.straightHit + '/' + rl.straight : '–') + '</div>' + '<div class="card" style="padding:8px 10px"><small class="dim">Chips won/lost, last ' + rl.trail.length + ' spins</small>' + spark(rl.trail) + '</div>';
       }
       if (!any) h += '<p class="note">Nothing yet. Play a hand, round or spin and your numbers will show up here.</p>';
