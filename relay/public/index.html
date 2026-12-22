@@ -560,7 +560,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       var n = S.order.filter(function (pid) { return !P(pid).away; }).length;
       if ((S.game === 'holdem' || S.game === 'draw') && n < 2) return 'Poker needs at least 2 players';
       if (isPoker() && S.cfg.tourney.on && n > S.cfg.tourney.tables * CAP) return 'Too many players for ' + S.cfg.tourney.tables + ' tables';
-      S.rebuyOpen = true;
+      S.rebuyOpen = !!S.cfg.rebuy.on;
       S.order.forEach(function (pid) { var p = P(pid); p.chips = S.cfg.buyin; p.buyins = S.cfg.buyin; p.out = false; p.needRebuy = false; p.rebuys = 0; p.place = null; p.bountyPaid = S.cfg.bounty.on && isPoker() ? S.cfg.bounty.amt : 0; p.bountyWon = 0; p.kos = 0; });
       S.level = 0; S.blinds = H.blindsFor(S.cfg, 0);
       if (S.resumeMap) {
@@ -671,7 +671,7 @@ if (typeof module !== 'undefined') module.exports = HR;
     function canRebuy(p) { var r = S.cfg.rebuy; return rebuyWindow() && !(r.max > 0 && (p.rebuys || 0) >= r.max); }
     function closeStaleRebuys() {
       var was = S.rebuyOpen; S.rebuyOpen = rebuyWindow();
-      if (was && !S.rebuyOpen) banner('Rebuys are now closed');
+      if (was && !S.rebuyOpen && S.cfg.rebuy.on) banner('Rebuys are now closed');
       S.order.forEach(function (pid) { var p = P(pid); if (p.needRebuy && !canRebuy(p)) { p.needRebuy = false; if (isPoker() && p.chips <= 0) bust(p); } });
     }
     function checkBroke(p) {
@@ -700,7 +700,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (S.phase !== 'play') return;
       if (yes) {
         if (!(p.chips < brokeThresh() || p.needRebuy)) return;
-        if (canRebuy(p)) doRebuy(p); else { p.needRebuy = false; if (isPoker() && p.chips <= 0) bust(p); banner('Rebuys are closed'); }
+        if (canRebuy(p)) doRebuy(p); else { p.needRebuy = false; if (isPoker() && p.chips <= 0) bust(p); if (S.cfg.rebuy.on) banner('Rebuys are closed'); }
       } else if (p.needRebuy) { p.needRebuy = false; if (isPoker() && p.chips <= 0) bust(p); }
       bump();
     }
@@ -762,13 +762,13 @@ if (typeof module !== 'undefined') module.exports = HR;
           var dest = S.tables.filter(function (x) { return x !== T && aliveCount(x) < CAP; }).sort(function (a, b) { return aliveCount(a) - aliveCount(b); })[0];
           if (dest) { movePlayer(el[0], T, dest); banner(P(el[0]).name + ' moves to ' + dest.name); kick(dest); }
         }
-        T.ui = 'wait'; T.h = []; T.res = null; T.extra = null;
+        T.ui = 'wait'; T.h = []; T.res = null; T.extra = null; T.extraFor = null;
         T.note = T.order.some(function (pid) { var p = P(pid); return p && p.needRebuy; }) ? 'Waiting on a rebuy…' : (S.tables.length > 1 && !S.tn.merged && el.length < 2 ? 'Waiting for the other tables' : 'Waiting for players');
         bump(); return;
       }
       var bl = { sb: S.blinds.sb, bb: S.blinds.bb, ante: S.blinds.ante };
       if (T.mode_draw()) { if (!(bl.ante > 0)) bl.ante = bl.sb; }
-      T.bl = bl; T.hand++; T.aggPid = null; T.pfrPid = null; T.kos = []; T.res = null; T.extra = null; T.reveal = false; T.parked = false;
+      T.bl = bl; T.hand++; T.aggPid = null; T.pfrPid = null; T.kos = []; T.res = null; T.extra = null; T.extraFor = null; T.reveal = false; T.parked = false;
       var n0 = T.order.length, b = T.btn;
       for (var k = 0; k < n0; k++) { b = (b + 1) % n0; if (el.indexOf(T.order[b]) >= 0) break; }
       T.btn = b;
@@ -1337,6 +1337,7 @@ if (typeof module !== 'undefined') module.exports = HR;
         var b = raiseBounds(T, s); if (!b.can) return;
         var to = Math.round(+v); if (!isFinite(to)) return;
         to = Math.max(b.min, Math.min(b.max, to));
+        if (T.bl.bb >= 5 && to < b.max) { var t5 = Math.round(to / 5) * 5; if (t5 < b.min) t5 = Math.ceil(b.min / 5) * 5; to = Math.min(t5, b.max); }
         post(s, to - s.bet); s.acted = true; s.last = T.cur === 0 ? 'bet' : 'raise';
         if (s.bet > T.cur) { var inc = s.bet - T.cur; if (inc >= T.minRaise) { T.minRaise = inc; T.h.forEach(function (o) { if (o !== s) o.acted = false; }); } T.cur = s.bet; }
         flow(T, T.turn); return;
@@ -1652,7 +1653,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (S.phase !== 'play') return;
       if (isPoker()) {
         var T = tableOf(from); if (!T) return;
-        if (a === 'runout') { if (T.ui === 'showdown' && !T.mode_draw() && !T.reveal && T.board.length < 5 && !T.extra) { var bd = T.board.slice(), dk = T.deck.slice(); while (bd.length < 5) { dk.pop(); var cn = bd.length === 0 ? 3 : 1; for (var q = 0; q < cn; q++) bd.push(dk.pop()); } T.extra = bd.slice(T.board.length); bump(); } }
+        if (a === 'runout') { if (T.ui === 'showdown' && !T.mode_draw() && !T.reveal && T.board.length < 5) { if (!T.extra) { var bd = T.board.slice(), dk = T.deck.slice(); while (bd.length < 5) { dk.pop(); var cn = bd.length === 0 ? 3 : 1; for (var q = 0; q < cn; q++) bd.push(dk.pop()); } T.extra = bd.slice(T.board.length); } T.extraFor = T.extraFor || {}; T.extraFor[from] = true; bump(); } }
         else if (a === 'next') { var NT = (isHost && v != null && S.tables[+v]) || T; if (NT && NT.ui === 'showdown') afterHand(NT); }
         else if (a === 'fold' || a === 'call' || a === 'raise') pokerAct(T, from, a, msg.to);
         else if (a === 'draw') drawAction(T, from, Array.isArray(msg.sel) ? msg.sel.map(Number) : []);
@@ -1729,14 +1730,15 @@ if (typeof module !== 'undefined') module.exports = HR;
         }
       } catch (e) {}
       out.myTotal = my ? my.total : 0;
-      out.canRunout = T.ui === 'showdown' && !T.mode_draw() && !T.reveal && T.board.length < 5 && !T.extra && T.deck.length >= 8;
-      out.extra = T.ui === 'showdown' && T.extra ? T.extra : null;
+      var seenX = !!(T.extraFor && T.extraFor[id]);
+      out.canRunout = T.ui === 'showdown' && !T.mode_draw() && !T.reveal && T.board.length < 5 && !seenX && T.deck.length >= 8;
+      out.extra = T.ui === 'showdown' && T.extra && seenX ? T.extra : null;
       if (out.extra && my && my.cards.length === 2) out.myRun = H.handName(H.bestHand(my.cards.concat(T.board, T.extra)));
       if (my && !my.folded) {
         var allc = T.mode_draw() ? my.cards : my.cards.concat(T.board);
         out.hint = allc.length >= 5 ? H.handName(H.bestHand(allc)) : '';
         if (T.ui === 'act' && T.h[T.turn] && T.h[T.turn].pid === id) {
-          var b = raiseBounds(T, my); out.act = { toCall: Math.min(T.cur - my.bet, P(id).chips), min: b.min, max: b.max, can: b.can, pot: potOf(T), cur: T.cur, myBet: my.bet, step: Math.max(10, Math.ceil(T.bl.bb / 10) * 10) };
+          var b = raiseBounds(T, my); out.act = { toCall: Math.min(T.cur - my.bet, P(id).chips), min: b.min, max: b.max, can: b.can, pot: potOf(T), cur: T.cur, myBet: my.bet, step: T.bl.bb >= 5 ? Math.max(5, Math.ceil(T.bl.bb / 5) * 5) : Math.max(1, T.bl.bb), snap: T.bl.bb >= 5 };
         }
         if (drawing && T.dpend[id]) out.drawNow = true;
       }
@@ -2212,6 +2214,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       var key = T.hand + T.phase + a.cur;
       if (loc.raiseKey !== key) { loc.raiseKey = key; loc.raise = a.min; }
       loc.raise = Math.max(a.min, Math.min(a.max, loc.raise));
+      if (a.snap && loc.raise < a.max) { var q5 = Math.round(loc.raise / 5) * 5; if (q5 < a.min) q5 = Math.ceil(a.min / 5) * 5; loc.raise = Math.min(q5, a.max); }
       h += '<div class="row"><button class="btn d" data-a="fold">Fold</button><button class="btn" data-a="call">' + (a.toCall === 0 ? 'Check' : (a.toCall >= V.mine.chips ? 'Call all-in ' + fmt(a.toCall) : 'Call ' + fmt(a.toCall))) + '</button></div>';
       if (a.can) {
         h += '<div class="stepper"><button class="btn sm" data-a="L:rminus">−</button><button class="btn p v" data-a="L:raise">' + (a.cur === 0 ? 'Bet ' : 'Raise to ') + fmt(loc.raise) + (loc.raise >= a.max ? ' · all-in' : '') + '</button><button class="btn sm" data-a="L:rplus">+</button></div>' +
