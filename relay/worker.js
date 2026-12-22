@@ -111,6 +111,23 @@ export default {
     if (!env.ASSETS) return new Response('High Roller relay', { status: 200 });
     // /highroller/ABCD and similar invite links open the game page
     const page = /^\/([A-Za-z0-9]{3,8})\/?$/.test(path) && !path.includes('.') ? '/' : path;
-    return env.ASSETS.fetch(new Request(new URL(page, url.origin), req));
+    const res = await env.ASSETS.fetch(new Request(new URL(page, url.origin), req));
+    const inv = path.match(/^\/([A-Za-z0-9]{3,8})\/?$/);
+    if (!inv || path.includes('.') || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+    // invite links get a rich preview card in Messages, WhatsApp, Slack, etc.
+    const code = inv[1].toUpperCase();
+    const title = 'Join my High Roller table (' + code + ')';
+    const desc = 'Poker, blackjack and roulette night. Tap to join the table. No app needed.';
+    const img = url.origin.replace(/^http:/, 'https:') + (url.pathname.toLowerCase().startsWith('/highroller') ? '/highroller' : '') + '/og.png';
+    const link = url.origin.replace(/^http:/, 'https:') + url.pathname;
+    const tags = '<meta property="og:type" content="website"><meta property="og:site_name" content="High Roller">'
+      + '<meta property="og:title" content="' + title + '"><meta property="og:description" content="' + desc + '">'
+      + '<meta property="og:image" content="' + img + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+      + '<meta property="og:url" content="' + link + '"><meta name="twitter:card" content="summary_large_image">'
+      + '<meta name="twitter:title" content="' + title + '"><meta name="twitter:description" content="' + desc + '"><meta name="twitter:image" content="' + img + '">';
+    return new HTMLRewriter()
+      .on('title', { element(e) { e.setInnerContent('High Roller – table ' + code); } })
+      .on('head', { element(e) { e.append(tags, { html: true }); } })
+      .transform(res);
   },
 };
