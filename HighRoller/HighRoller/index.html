@@ -956,7 +956,8 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (!ready) return;
       var all = []; S.tables.forEach(function (T) { T.order.forEach(function (pid) { if (all.indexOf(pid) < 0) all.push(pid); }); });
       S.order.forEach(function (pid) { if (all.indexOf(pid) < 0) all.push(pid); });
-      var T0 = mkTable(0, H.shuffle(all)); T0.name = 'Final table'; T0.mode_draw = S.tables[0].mode_draw;
+      var seated = all.filter(function (pid) { var q = P(pid); return q && !q.out; });   /* busted players don't take a seat at the combined table */
+      var T0 = mkTable(0, H.shuffle(seated)); T0.name = 'Final table'; T0.mode_draw = S.tables[0].mode_draw;
       S.gen++; S.tables = [T0]; S.tn.merged = true; S.tn.pending = false;
       all.forEach(function (pid) { P(pid).table = 0; });
       clockTick(S.gen);
