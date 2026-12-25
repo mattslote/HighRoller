@@ -1144,16 +1144,16 @@ if (typeof module !== 'undefined') module.exports = HR;
     var PERSONA = {
       Nova: 'a calm, tight-aggressive pro. You fold marginal hands, bet big when strong and rarely bluff.',
       Rex: 'a loud, overconfident showman. You love raising, bluff often and talk big (friendly banter only).',
-      Juno: 'a cautious calling station. You hate folding and rarely raise unless you hold a monster.',
+      Juno: 'a cautious, sticky caller who calls with decent hands and raises only with strong ones.',
       Kai: 'a crafty trapper. You slowplay strong hands, check-call, then spring a raise.',
       Mara: 'a quiet, disciplined mathematician. You play strictly by pot odds and position.',
       Zed: 'a wild maniac. You make huge overbets, love all-ins and are unpredictable.',
       Ivy: 'a patient nit. You only play strong hands, so when you bet you really have it.',
-      Otto: 'a friendly old-timer who plays too many hands, bets small and chats about everything.',
+      Otto: 'a friendly old-timer who bets small, chats about everything and is sharper than he lets on.',
       Sky: 'a fearless bluffer who attacks weakness and check-raises with nothing.',
       Bram: 'a stubborn tough guy who hates being bluffed and calls down with any pair.',
       Lux: 'a slick, tricky player who mixes up tactics and varies bet sizes.',
-      Remy: 'a gambler who chases draws and gets reckless when behind.' };
+      Remy: 'a gambler who loves chasing good draws and takes bold shots when the price is right.' };
     function cardTxt(c) { return ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[c.r] || c.r) + ['\u2660', '\u2665', '\u2666', '\u2663'][c.s]; }
     function aiPlan(T, s, p, st) {
       var tc = Math.min(T.cur - s.bet, p.chips), pot = potOf(T), bb = T.bl.bb, b = raiseBounds(T, s);
@@ -1172,17 +1172,22 @@ if (typeof module !== 'undefined') module.exports = HR;
       var seen = T.h.filter(function (x) { return !x.folded && x !== s; }).map(function (x) { var q = P(x.pid); return q.name.replace(/ \(bot\)$/, '') + (x.agr ? ' has been betting/raising' : x.cb ? ' called a bet' : ' has been passive'); });
       var opts = []; if (tc > 0) opts.push('fold'); opts.push(tc > 0 ? 'call' : 'check');
       if (b.can) { opts.push('raise_small'); if (big > small) opts.push('raise_big'); if (b.max > big) opts.push('allin'); }
-      var prompt = 'Texas Hold\'em. Your hand: ' + s.cards.map(cardTxt).join(' ') + '. Board: ' + (T.board.length ? T.board.map(cardTxt).join(' ') : 'none yet (preflop)') + '. Pot: $' + pot + '. To call: $' + tc + '. Your stack: ' + Math.round(p.chips / bb) + ' big blinds. Position: ' + (pos > .66 ? 'late' : pos > .33 ? 'middle' : 'early') + '. Opponents left: ' + opp + (seen.length ? ' (' + seen.join('; ') + ')' : '') + '. Your estimated chance to win: ' + Math.round(eq * 100) + '%' + (tc > 0 ? ', and you need about ' + Math.round(odds * 100) + '% to break even on a call' : '') + '. Options: ' + opts.join(', ') + '. Choose in character, but do not make obviously losing plays. Reply on ONE line exactly like: ACTION=<option>';
+      var prompt = 'Texas Hold\'em. Your hand: ' + s.cards.map(cardTxt).join(' ') + '. Board: ' + (T.board.length ? T.board.map(cardTxt).join(' ') : 'none yet (preflop)') + '. Pot: $' + pot + '. To call: $' + tc + '. Your stack: ' + Math.round(p.chips / bb) + ' big blinds. Position: ' + (pos > .66 ? 'late' : pos > .33 ? 'middle' : 'early') + '. Opponents left: ' + opp + (seen.length ? ' (' + seen.join('; ') + ')' : '') + '. Your estimated chance to win: ' + Math.round(eq * 100) + '%' + (tc > 0 ? ', and you need about ' + Math.round(odds * 100) + '% to break even on a call' : '') + '. Options: ' + opts.join(', ') + '. Play to win: the win chance and break-even number above are accurate. Fold when your chance is below break-even, raise for value when you are well ahead, and bluff only now and then. Keep your personality in how you play close spots. Reply on ONE line exactly like: ACTION=<option>';
       return { nm: nm, tc: tc, pot: pot, eq: eq, odds: odds, small: small, big: big, b: b, opp: opp, prompt: prompt, persona: 'You are ' + nm + ', ' + (PERSONA[nm] || 'a poker player') + ' You are playing a friendly home poker game. Never explain yourself; answer with the ACTION line only.' };
     }
     function aiApply(T, s, p, st, plan, act) {
-      var tc = plan.tc, eq = plan.eq, odds = plan.odds, b = plan.b;
+      var tc = plan.tc, eq = plan.eq, odds = plan.odds, b = plan.b, pre = T.board.length === 0, r = Math.random();
       if (act === 'check') act = 'call';
-      if (act === 'fold' && tc > 0 && eq > odds * 1.4 + .08 && tc < p.chips) act = 'call';          /* never fold a clearly good price */
-      if (act === 'call' && tc > 0 && eq < odds * .6) act = 'fold';
-      if ((act === 'raise_small' || act === 'raise_big' || act === 'allin') && !b.can) act = tc > 0 ? 'call' : 'call';
-      if (act === 'allin' && !(eq > .68 || (p.chips <= T.bl.bb * 15 && eq > .42))) act = 'raise_big';
-      if ((act === 'raise_small' || act === 'raise_big') && eq < .3 && !(plan.opp <= 2 && Math.random() < .35 && p.chips > tc * 3)) act = tc > 0 && eq >= odds * .6 ? 'call' : (tc > 0 ? 'fold' : 'call');
+      /* value: the model never plays a strong hand passively */
+      if (b.can && eq > .72 && (act === 'call' || act === 'fold') && r < .8) act = eq > .86 ? 'raise_big' : 'raise_small';
+      else if (b.can && tc <= 0 && eq > .56 && act === 'call' && r < .6) act = 'raise_small';
+      /* price discipline: take clearly good prices, drop clearly bad ones */
+      if (act === 'fold' && tc > 0 && eq > odds * 1.15 + .05 && tc < p.chips) act = 'call';
+      if (act === 'call' && tc > 0 && eq < odds * .88 - .02 && !(pre && tc <= T.bl.bb)) act = 'fold';
+      if ((act === 'raise_small' || act === 'raise_big' || act === 'allin') && !b.can) act = 'call';
+      if (act === 'allin' && !(eq > .74 || (p.chips <= T.bl.bb * 15 && eq > .5))) act = eq > .55 ? 'raise_big' : 'raise_small';
+      /* weak hands only raise as an occasional bluff, and never into a big bet */
+      if ((act === 'raise_small' || act === 'raise_big') && eq < .4 && !(plan.opp <= 2 && tc <= plan.pot * .5 && r < .25 && p.chips > tc * 3)) act = tc > 0 && eq >= odds * .88 ? 'call' : (tc > 0 ? 'fold' : 'call');
       if (act === 'fold' && tc <= 0) act = 'call';
       if (act === 'fold') { if (H.botStats) H.botStats.folds[st.lv]++; pokerAct(T, s.pid, 'fold'); }
       else if (act === 'call') pokerAct(T, s.pid, 'call');
