@@ -102,7 +102,7 @@ button.pc.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 2px 
 .wait{text-align:center;color:var(--dim);padding:14px 0}
 .yourturn{text-align:center;font-weight:700;color:var(--acc);font-size:13px;letter-spacing:.1em;text-transform:uppercase}
 .stepper{display:flex;align-items:center;gap:8px}.stepper .btn{flex:none;width:56px}
-.stepper .btn.add{width:auto;min-width:64px;padding:0 10px;font-size:15px;font-weight:700}.stepper .v{flex:1;text-align:center;font-size:22px;font-weight:700}.stepper .v small{font-size:11px;color:var(--danger)}
+.stepper{gap:6px}.stepper .btn.sm{width:50px!important;padding:0;font-size:15px;font-weight:700}.stepper .btn.v{padding:0 4px;line-height:1.1}.stepper .v{flex:1;text-align:center;font-size:22px;font-weight:700}.stepper .v small{font-size:11px;color:var(--danger)}
 .rb{text-align:center;display:flex;flex-direction:column;gap:12px;margin-bottom:12px}.rb p{margin:0}
 /* blackjack */
 .dealer{text-align:center;margin:8px 0 14px}.dealer small{display:block;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-size:11px;margin-bottom:6px}
@@ -2224,7 +2224,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       if (a.snap && loc.raise < a.max) { var q5 = Math.round(loc.raise / 5) * 5; if (q5 < a.min) q5 = Math.ceil(a.min / 5) * 5; loc.raise = Math.min(q5, a.max); }
       h += '<div class="row"><button class="btn d" data-a="fold">Fold</button><button class="btn" data-a="call">' + (a.toCall === 0 ? 'Check' : (a.toCall >= V.mine.chips ? 'Call all-in ' + fmt(a.toCall) : 'Call ' + fmt(a.toCall))) + '</button></div>';
       if (a.can) {
-        h += '<div class="stepper"><button class="btn p v" data-a="L:raise">' + (a.cur === 0 ? 'Bet ' : 'Raise to ') + fmt(loc.raise) + (loc.raise >= a.max ? ' · all-in' : '') + '</button><button class="btn sm add" data-a="L:radd" data-v="50">+' + fmt(50) + '</button><button class="btn sm add" data-a="L:radd" data-v="100">+' + fmt(100) + '</button></div>' +
+        h += '<div class="stepper"><button class="btn sm" data-a="L:rminus">−</button><button class="btn p v" data-a="L:raise">' + (loc.raise >= a.max ? 'All-in ' : a.cur === 0 ? 'Bet ' : 'Raise to ') + fmt(loc.raise) + '</button><button class="btn sm add" data-a="L:radd" data-v="50">+' + fmt(50) + '</button><button class="btn sm add" data-a="L:radd" data-v="100">+' + fmt(100) + '</button><button class="btn sm" data-a="L:rplus">+</button></div>' +
           '<div class="row tight"><button class="btn sm" data-a="L:rpre" data-v="min">Min</button><button class="btn sm" data-a="L:rpre" data-v="half">½ pot</button><button class="btn sm" data-a="L:rpre" data-v="pot">Pot</button><button class="btn sm" data-a="L:rpre" data-v="max">All-in</button></div>';
       }
       return h;
