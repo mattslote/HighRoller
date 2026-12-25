@@ -134,6 +134,7 @@ button.pc.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 2px 
 .grab{width:60px;height:5px;border-radius:3px;background:var(--s3);margin:4px auto 6px;position:relative}.grab:before{content:'';position:absolute;left:-20px;right:-20px;top:-12px;bottom:-14px}.sheet{overscroll-behavior:contain;touch-action:pan-y}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .toast{position:absolute;top:calc(60px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--acc);border-radius:20px;padding:8px 16px;font-weight:600;font-size:13.5px;z-index:20;max-width:92%;text-align:center;animation:ti .25s}
+.toast.st{animation:none}
 @keyframes ti{from{opacity:0;transform:translate(-50%,-8px)}}
 .preview{position:fixed;left:50%;top:calc(2px + env(safe-area-inset-top,0));transform:translateX(-50%);font-size:11px;color:var(--dim);background:rgba(10,12,15,.85);padding:3px 10px;border-radius:10px;pointer-events:none;z-index:30;white-space:nowrap}
 #netstat{position:fixed;top:env(safe-area-inset-top,0);left:50%;transform:translateX(-50%);background:#5a2328;color:#ffd0d0;font-size:12px;font-weight:600;padding:4px 12px;border-radius:0 0 10px 10px;z-index:50;display:none}
@@ -1829,7 +1830,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       var ds = (V.poker && V.poker.act) ? 'y' + V.poker.hand + V.poker.phase : '';
       if (ds && ds !== lastTurnBeep) env.beep && env.beep('turn'); lastTurnBeep = ds;
     }
-    function toast() { return V && V.banner ? '<div class="toast">' + esc(V.banner) + '</div>' : ''; }
+    function toast() { if (!(V && V.banner)) { loc.toastShown = null; return ''; } var old = loc.toastShown === V.banner; loc.toastShown = V.banner; return '<div class="toast' + (old ? ' st' : '') + '">' + esc(V.banner) + '</div>'; }
     function header() {
       var left = V.phase === 'setup' ? '<span class="logo">High Roller</span>' : '<span class="logo">' + esc(GN[V.game] || '') + '</span>';
       var sub = '';
