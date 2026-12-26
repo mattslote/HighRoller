@@ -2131,7 +2131,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       });
       return '<div class="pile">' + out + '</div>';
     }
-    function ovalPos(j, n, rot, w, h, W0, H0) {
+    function ovalXY(j, n, rot, w, h, W0, H0) {
       W0 = W0 || 350; var aW = W0 - w - 4, aH = H0 - h - 4, L = 2 * (aW + aH);
       var s = (((j - rot) % n) + n) % n / n * L, x, y;
       if (s <= aW / 2) { x = -s; y = aH / 2; }
@@ -2139,7 +2139,23 @@ if (typeof module !== 'undefined') module.exports = HR;
       else if (s <= 1.5 * aW + aH) { x = -aW / 2 + (s - aW / 2 - aH); y = -aH / 2; }
       else if (s <= 1.5 * aW + 2 * aH) { x = aW / 2; y = -aH / 2 + (s - 1.5 * aW - aH); }
       else { x = aW / 2 - (s - 1.5 * aW - 2 * aH); y = aH / 2; }
-      return 'left:calc(50% + ' + (x / aW).toFixed(4) + '*(100% - ' + (w + 4) + 'px));top:calc(50% + ' + (y / aH).toFixed(4) + '*(100% - ' + (h + 4) + 'px));width:' + w + 'px';
+      return { fx: x / aW, fy: y / aH };
+    }
+    function posStr(fx, fy, w, h) { return 'left:calc(50% + ' + fx.toFixed(4) + '*(100% - ' + (w + 4) + 'px));top:calc(50% + ' + fy.toFixed(4) + '*(100% - ' + (h + 4) + 'px));width:' + w + 'px'; }
+    function ovalPos(j, n, rot, w, h, W0, H0) { var q = ovalXY(j, n, rot, w, h, W0, H0); return posStr(q.fx, q.fy, w, h); }
+    /* like ovalPos for the whole table, but seats down the left and right sides are packed close together */
+    function tightPos(n, rot, w, h, W0, H0) {
+      var q = [], aH = H0 - h - 4, gap = (h + 5) / aH, i;
+      for (i = 0; i < n; i++) q.push(ovalXY(i, n, rot, w, h, W0, H0));
+      [-1, 1].forEach(function (sd) {
+        var g = []; q.forEach(function (o, k) { if (Math.abs(o.fx) > .499 && (o.fx < 0 ? -1 : 1) === sd) g.push(k); });
+        if (g.length < 2) return;
+        g.sort(function (x, y) { return q[x].fy - q[y].fy; });
+        var md = 9, mean = 0; g.forEach(function (k, z) { mean += q[k].fy; if (z) md = Math.min(md, q[k].fy - q[g[z - 1]].fy); }); mean /= g.length;
+        if (md <= gap) return;
+        var f = gap / md; g.forEach(function (k) { q[k].fy = mean + (q[k].fy - mean) * f; });
+      });
+      return q.map(function (o) { return posStr(o.fx, o.fy, w, h); });
     }
     function winBox(Tp) { return Tp && Tp.eq != null ? '<div class="mywin"><b>' + Tp.eq + '%</b><small>Win chance</small></div>' : ''; }
     function pokerView() {
@@ -2154,7 +2170,7 @@ if (typeof module !== 'undefined') module.exports = HR;
       }).join('');
       var n = T.seats.length, dense = n > 9, w = dense ? 58 : 76, sh = dense ? 84 : 122, draw = T.mode === 'draw';
       var rot = 0; T.seats.forEach(function (s, i) { if (s.pid === me) rot = i; });
-      var H0 = dense ? 580 : n > 6 ? 490 : 440;
+      var H0b = dense ? 520 : n > 6 ? 420 : 395, H0 = Math.max(H0b, Math.min(H0b + 60, (window.innerHeight || 0) - 425)), tp = tightPos(n, rot, w, sh, 350, H0);
       var center = '<div class="pot"><small>Pot</small><b>' + fmt(T.pot) + '</b></div>' + potPile(T);
       if (!draw) { center += '<div class="board">'; for (var i = 0; i < 5; i++) center += T.board[i] ? card(T.board[i], 'bs') : (T.extra && T.extra[i - T.board.length] ? card(T.extra[i - T.board.length], 'bs ghost') : (T.canRunout ? '<button class="pc bs empty tap" data-a="runout" aria-label="Show the rest of the board"></button>' : '<span class="pc bs empty"></span>')); center += '</div>'; }
       if (T.ui === 'wait') center += '<p class="note c">' + esc(T.note || 'Waiting for players') + '</p>';
@@ -2175,7 +2191,7 @@ if (typeof module !== 'undefined') module.exports = HR;
         if (s.in && s.folded && s.pid === me && s.cards.length) cs = '<div class="cs' + (draw ? ' fan' : '') + ' mucked">' + s.cards.map(function (c) { return card(c, draw ? 'fn' : (dense ? 'st2' : 'st')); }).join('') + '</div>';
         if (s.hname && !dense) cs += '<small class="hn">' + esc(s.hname) + '</small>';
         var nm = esc(p.name.replace(/ \(bot\)$/, ''));
-        return '<div class="' + cls + '" style="' + ovalPos(idx, n, rot, w, sh, 350, H0) + ';min-height:' + sh + 'px"><div class="top">' + (dense ? '' : av(p, 18)) + '<span class="sn">' + nm + '</span></div><div class="sc">' + fmt(p.chips) + '</div>' + ((bd || st) ? '<div class="r2">' + (bd ? '<span class="bdg">' + bd + '</span>' : '') + st + '</div>' : '') + cs + '</div>';
+        return '<div class="' + cls + '" style="' + tp[idx] + ';min-height:' + sh + 'px"><div class="top">' + (dense ? '' : av(p, 18)) + '<span class="sn">' + nm + '</span></div><div class="sc">' + fmt(p.chips) + '</div>' + ((bd || st) ? '<div class="r2">' + (bd ? '<span class="bdg">' + bd + '</span>' : '') + st + '</div>' : '') + cs + '</div>';
       }).join('');
       m += '<div class="otable" style="height:' + H0 + 'px"><div class="felt">' + center + '</div>' + seats + '</div>';
       return { main: m, panel: pokerPanel(T) };
