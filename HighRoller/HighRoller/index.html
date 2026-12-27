@@ -641,7 +641,7 @@ if (typeof module !== 'undefined') module.exports = HR;
           return (a.place || 99) - (b.place || 99);
         });
       } else list.sort(function (a, b) { return b.chips - a.chips; });
-      var hum = list.filter(function (p) { return !p.bot; }), pool = 0, prize = {}, pz = isPoker() && hum.length > 0;
+      var hum = list, pool = 0, prize = {}, pz = isPoker() && hum.length > 0;
       hum.forEach(function (p) { pool += p.buyins; });
       if (pz) {
         if (S.cfg.payout !== 'win' && hum.length >= 3) { var p3 = hum[2], rem = pool - p3.buyins, f1 = Math.round(rem * 2 / 3); prize[hum[0].id] = f1; prize[hum[1].id] = rem - f1; prize[p3.id] = p3.buyins; }
@@ -2006,7 +2006,7 @@ if (typeof module !== 'undefined') module.exports = HR;
             '<div class="line sub"><span>' + (c.sched.mode === 'mul' ? 'Multiplier' : 'Add to big blind') + '</span>' + num('sched.val', c.sched.val, c.sched.mode === 'mul' ? '×' : '$') + '</div>' +
             levelsEditor(false);
         }
-        m += '</div><h2>Prizes</h2><div class="card"><div class="line"><span>Payout</span>' + seg([['top3', 'Top 3'], ['win', 'Winner takes all']], c.payout === 'win' ? 'win' : 'top3', 'cfg', 'payout') + '</div><p class="note">' + (c.payout === 'win' ? 'First place wins the whole pool of buy-ins.' : 'The pool of buy-ins pays the top 3 humans: 3rd gets their buy-in back, 1st gets twice what 2nd gets. With fewer than 3 players, first takes it all.') + '</p>';
+        m += '</div><h2>Prizes</h2><div class="card"><div class="line"><span>Payout</span>' + seg([['top3', 'Top 3'], ['win', 'Winner takes all']], c.payout === 'win' ? 'win' : 'top3', 'cfg', 'payout') + '</div><p class="note">' + (c.payout === 'win' ? 'First place wins the whole pool of buy-ins.' : 'The pool of buy-ins pays the top 3 places: 3rd gets their buy-in back, 1st gets twice what 2nd gets. With fewer than 3 players, first takes it all.') + '</p>';
         m += '</div><h2>Bounty</h2><div class="card"><div class="line"><span>Bounty on every player</span>' + sw(c.bounty.on, 'bounty.on') + '</div>';
         if (c.bounty.on) m += '<div class="line sub"><span>Bounty amount</span>' + num('bounty.amt', c.bounty.amt, '$') + '</div><p class="note">Knock a player out and you win their bounty. Each rebuy puts a new bounty on that player at the full price. Bounties are tracked on a side ledger, separate from chips.</p>';
         m += '</div><h2>Tournament</h2><div class="card"><div class="line"><span>Multiple tables</span>' + sw(c.tourney.on, 'tourney.on') + '</div>';
@@ -2065,8 +2065,8 @@ if (typeof module !== 'undefined') module.exports = HR;
     /* ---------------- end ---------------- */
     function overView() {
       var m = '<div class="hero"><h1>Final standings</h1></div><div class="card">' + (V.standings || []).map(function (s) {
-        return '<div class="prow">' + '<span class="rank">' + s.rank + '</span>' + av(s, 30) + '<span class="pn">' + esc(s.name) + (s.id === V.me ? ' <small>you</small>' : '') + '</span><span class="' + (s.net >= 0 ? 'pos' : 'neg') + '">' + (s.pz && s.hum ? (s.pnet >= 0 ? '+' : '') + fmt(s.pnet) : (s.net >= 0 ? '+' : '') + fmt(s.net)) + '</span><b>' + (s.pz ? (s.prize ? fmt(s.prize) : '·') : fmt(s.chips)) + '</b></div>';
-      }).join('') + '</div><p class="note c">' + ((V.standings || [])[0] && V.standings[0].pz ? 'Right column is the prize. ' + ((V.standings || []).filter(function (s) { return s.prize; }).length > 1 ? 'The pool of all buy-ins pays the top 3: 3rd gets their buy-in back and 1st gets twice what 2nd gets. ' : 'Winner takes the whole pool. ') + 'Net is prize minus buy-ins and rebuys. Bots are not paid.' : 'Net is chips now minus all buy-ins and rebuys.') + '</p>' + (V.cfg.bounty.on && bountyLedger() ? '<h2>Bounties</h2>' + bountyLedger() : '');
+        return '<div class="prow">' + '<span class="rank">' + s.rank + '</span>' + av(s, 30) + '<span class="pn">' + esc(s.name) + (s.id === V.me ? ' <small>you</small>' : '') + '</span><span class="' + (s.net >= 0 ? 'pos' : 'neg') + '">' + (s.pz ? (s.pnet >= 0 ? '+' : '') + fmt(s.pnet) : (s.net >= 0 ? '+' : '') + fmt(s.net)) + '</span><b>' + (s.pz ? (s.prize ? fmt(s.prize) : '·') : fmt(s.chips)) + '</b></div>';
+      }).join('') + '</div><p class="note c">' + ((V.standings || [])[0] && V.standings[0].pz ? 'Right column is the prize. ' + ((V.standings || []).filter(function (s) { return s.prize; }).length > 1 ? 'The pool of all buy-ins pays the top 3: 3rd gets their buy-in back and 1st gets twice what 2nd gets. ' : 'Winner takes the whole pool. ') + 'Net is prize minus buy-ins and rebuys. Bots count as players, so your prize follows the place you finish.' : 'Net is chips now minus all buy-ins and rebuys.') + '</p>' + (V.cfg.bounty.on && bountyLedger() ? '<h2>Bounties</h2>' + bountyLedger() : '');
       m += '<div class="rb" style="margin-top:10px">';
       if (V.host) m += '<button class="btn p wide" data-a="restart">Play again: same players &amp; settings</button><button class="btn wide" data-a="newgame" style="margin-top:8px">New game: change settings or game</button>';
       else m += '<p class="note c">Waiting for the host to start another game.</p>';
