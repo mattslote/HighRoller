@@ -93,6 +93,7 @@ button.pc.sel{transform:translateY(-12px);box-shadow:0 0 0 3px var(--acc),0 2px 
 .seat.cur{border-color:var(--acc);box-shadow:0 0 0 3px rgba(61,220,151,.18)}
 .seat.me{background:var(--s2)}.seat.fold{opacity:.45}.seat.idle{opacity:.55}
 .seat.won{border-color:var(--warn)}
+.tr-m{color:#5aa9ff!important}.tr-b{color:#b58cff!important}.tr-x{color:#ff7a45!important}.tg{font-size:11px;font-weight:700;margin-left:4px}
 .bd{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;background:var(--s3);margin-right:3px}.bd.r{background:rgba(255,107,107,.2);color:var(--danger)}
 .cs{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap}
 .hn{color:var(--warn);font-size:10.5px!important;line-height:1.15;white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:center}
@@ -434,6 +435,7 @@ if (typeof module !== 'undefined') module.exports = HR;
     }
     return { sb: sb, bb: bb, ante: an };
   };
+  H.TIERN = { m: 'Methodical', b: 'Balanced', x: 'Bombastic' };
   H.defCfg = function () {
     return { buyin: 1000, sb: 10, bb: 20, ante: 0, minBet: 10, wheel: 'eu',
       sched: { on: false, mins: 10, mode: 'mul', val: 2, custom: [] }, rebuy: { on: false, amt: 1000, max: 0, stopBB: 0 }, bounty: { on: false, amt: 100 }, ai: { on: false }, winpct: { on: false }, bj: { decks: 6, pen: 75, count: 'quiz' }, tourney: { on: false, tables: 2, mergeAt: 6, mergeLevel: 0 }, payout: 'top3' };
@@ -1161,6 +1163,12 @@ if (typeof module !== 'undefined') module.exports = HR;
       Bram: 'a stubborn tough guy who hates being bluffed and calls down with any pair.',
       Lux: 'a slick, tricky player who mixes up tactics and varies bet sizes.',
       Remy: 'a gambler who loves chasing good draws and takes bold shots when the price is right.' };
+    var TIER = { Nova: 'm', Mara: 'm', Ivy: 'm', Juno: 'b', Kai: 'b', Otto: 'b', Lux: 'b', Bram: 'b', Rex: 'x', Zed: 'x', Sky: 'x', Remy: 'x' };
+    /* how each AI style is kept in check: m = plays the odds, b = in between, x = loose and aggressive (but never calls absurd prices) */
+    var TP = { m: { v1: .8, v2: .6, cg: .88, co: -.02, fg: 1.15, fo: .05, ai: .74, as: .5, wb: .4, wp: .25, cap: true },
+               b: { v1: .5, v2: .35, cg: .76, co: -.01, fg: 1.28, fo: .065, ai: .7, as: .46, wb: .34, wp: .3, cap: true },
+               x: { v1: .12, v2: .08, cg: .66, co: 0, fg: 1.4, fo: .08, ai: .66, as: .42, wb: .3, wp: .4, cap: false } };
+    function tierOf(p) { if (!p.bot || !env.aiOK || !(p.skill === 5 || S.cfg.ai.on)) return ''; return TIER[p.name.replace(/ \(bot\)$/, '')] || 'b'; }
     function cardTxt(c) { return ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[c.r] || c.r) + ['\u2660', '\u2665', '\u2666', '\u2663'][c.s]; }
     function aiPlan(T, s, p, st) {
       var tc = Math.min(T.cur - s.bet, p.chips), pot = potOf(T), bb = T.bl.bb, b = raiseBounds(T, s);
@@ -1183,18 +1191,18 @@ if (typeof module !== 'undefined') module.exports = HR;
       return { nm: nm, tc: tc, pot: pot, eq: eq, odds: odds, small: small, big: big, b: b, opp: opp, prompt: prompt, persona: 'You are ' + nm + ', ' + (PERSONA[nm] || 'a poker player') + ' You are playing a friendly home poker game. Never explain yourself; answer with the ACTION line only.' };
     }
     function aiApply(T, s, p, st, plan, act) {
-      var tc = plan.tc, eq = plan.eq, odds = plan.odds, b = plan.b, pre = T.board.length === 0, r = Math.random();
+      var tc = plan.tc, eq = plan.eq, odds = plan.odds, b = plan.b, pre = T.board.length === 0, r = Math.random(), tp = TP[tierOf(p)] || TP.b;
       if (act === 'check') act = 'call';
-      /* value: the model never plays a strong hand passively */
-      if (b.can && eq > .72 && (act === 'call' || act === 'fold') && r < .8) act = eq > .86 ? 'raise_big' : 'raise_small';
-      else if (b.can && tc <= 0 && eq > .56 && act === 'call' && r < .6) act = 'raise_small';
-      /* price discipline: take clearly good prices, drop clearly bad ones */
-      if (act === 'fold' && tc > 0 && eq > odds * 1.15 + .05 && tc < p.chips) act = 'call';
-      if (act === 'call' && tc > 0 && eq < odds * .88 - .02 && !(pre && tc <= T.bl.bb)) act = 'fold';
+      /* value: a strong hand is not played passively (less strictly for the loose styles) */
+      if (b.can && eq > .72 && (act === 'call' || act === 'fold') && r < tp.v1) act = eq > .86 ? 'raise_big' : 'raise_small';
+      else if (b.can && tc <= 0 && eq > .56 && act === 'call' && r < tp.v2) act = 'raise_small';
+      /* price discipline: clearly good prices get called, clearly bad ones dropped */
+      if (act === 'fold' && tc > 0 && eq > odds * tp.fg + tp.fo && tc < p.chips) act = 'call';
+      if (act === 'call' && tc > 0 && eq < odds * tp.cg + tp.co && !(pre && tc <= T.bl.bb)) act = 'fold';
       if ((act === 'raise_small' || act === 'raise_big' || act === 'allin') && !b.can) act = 'call';
-      if (act === 'allin' && !(eq > .74 || (p.chips <= T.bl.bb * 15 && eq > .5))) act = eq > .55 ? 'raise_big' : 'raise_small';
-      /* weak hands only raise as an occasional bluff, and never into a big bet */
-      if ((act === 'raise_small' || act === 'raise_big') && eq < .4 && !(plan.opp <= 2 && tc <= plan.pot * .5 && r < .25 && p.chips > tc * 3)) act = tc > 0 && eq >= odds * .88 ? 'call' : (tc > 0 ? 'fold' : 'call');
+      if (act === 'allin' && !(eq > tp.ai || (p.chips <= T.bl.bb * 15 && eq > tp.as))) act = eq > .55 ? 'raise_big' : 'raise_small';
+      /* weak hands only raise as an occasional bluff */
+      if ((act === 'raise_small' || act === 'raise_big') && eq < tp.wb && !(plan.opp <= 2 && (!tp.cap || tc <= plan.pot * .5) && r < tp.wp && p.chips > tc * 3)) act = tc > 0 && eq >= odds * tp.cg ? 'call' : (tc > 0 ? 'fold' : 'call');
       if (act === 'fold' && tc <= 0) act = 'call';
       if (act === 'fold') { if (H.botStats) H.botStats.folds[st.lv]++; pokerAct(T, s.pid, 'fold'); }
       else if (act === 'call') pokerAct(T, s.pid, 'call');
@@ -1688,7 +1696,7 @@ if (typeof module !== 'undefined') module.exports = HR;
     function autoAct2(T) { var s = T.h[T.turn]; if (!s) return; if (T.cur - s.bet <= 0) pokerAct(T, s.pid, 'call'); else pokerAct(T, s.pid, 'fold'); }
 
     /* ================= views (what each phone is allowed to see) ================= */
-    function pub(p) { return { id: p.id, name: p.name, color: p.color, chips: p.chips, table: p.table, bot: p.bot, away: p.away, out: p.out, needRebuy: p.needRebuy, place: p.place, rebuys: p.rebuys, bw: p.bountyWon, bp: p.bountyPaid, ko: Math.round((p.kos || 0) * 10) / 10, skill: p.bot ? p.skill : 0 }; }
+    function pub(p) { return { id: p.id, name: p.name, color: p.color, chips: p.chips, table: p.table, bot: p.bot, away: p.away, out: p.out, needRebuy: p.needRebuy, place: p.place, rebuys: p.rebuys, bw: p.bountyWon, bp: p.bountyPaid, ko: Math.round((p.kos || 0) * 10) / 10, skill: p.bot ? p.skill : 0, tier: tierOf(p) }; }
     function view(id) {
       var me = P(id) || { chips: 0, out: false, needRebuy: false };
       var now = env.now();
@@ -1970,8 +1978,8 @@ if (typeof module !== 'undefined') module.exports = HR;
       var bots = V.people.filter(function (p) { return p.bot && !p.out; }); if (!bots.length) return '';
       var h = '<div class="card">';
       if (bots.length > 1) h += '<div class="line"><span>All bots</span><select class="lvsel" data-botlvl="all"><option value="">Set all…</option>' + lvList().map(function (i) { return '<option value="' + i + '">' + SKN[i] + '</option>'; }).join('') + '</select></div>';
-      bots.forEach(function (p) { h += '<div class="line"><span>' + av(p, 22) + ' ' + esc(p.name.replace(/ \(bot\)$/, '')) + '</span>' + skillSel(p.id, p.skill) + '</div>'; });
-      return h + '<p class="note">Beginners call a lot and never bluff. Experts use pot odds, position and the occasional bluff.' + (V.aiOK ? ' AI bots are played by Apple\'s on-device AI, each with its own personality and table talk.' : '') + '</p></div>';
+      bots.forEach(function (p) { h += '<div class="line"><span>' + av(p, 22) + ' ' + esc(p.name.replace(/ \(bot\)$/, '')) + (p.tier ? ' <small class="tg tr-' + p.tier + '">' + H.TIERN[p.tier] + '</small>' : '') + '</span>' + skillSel(p.id, p.skill) + '</div>'; });
+      return h + '<p class="note">Beginners call a lot and never bluff. Experts use pot odds, position and the occasional bluff.' + (V.aiOK ? ' AI bots are played by Apple\'s on-device AI, each with its own personality and table talk. Name colors: <b class="tr-m">blue</b> Methodical (plays the odds), <b class="tr-b">purple</b> Balanced, <b class="tr-x">orange</b> Bombastic (loose and aggressive).' : '') + '</p></div>';
     }
     /* ---------------- setup ---------------- */
     function setupHost() {
@@ -2200,7 +2208,7 @@ if (typeof module !== 'undefined') module.exports = HR;
         if (s.in && s.folded && s.pid === me && s.cards.length) cs = '<div class="cs' + (draw ? ' fan' : '') + ' mucked">' + s.cards.map(function (c) { return card(c, draw ? 'fn' : (dense ? 'st2' : 'st')); }).join('') + '</div>';
         if (s.hname && !dense) cs += '<small class="hn">' + esc(s.hname) + '</small>';
         var nm = esc(p.name.replace(/ \(bot\)$/, ''));
-        return '<div class="' + cls + '" style="' + tp[idx] + ';min-height:' + sh + 'px"><div class="top">' + (dense ? '' : av(p, 18)) + '<span class="sn">' + nm + '</span></div><div class="sc">' + fmt(p.chips) + '</div>' + ((bd || st) ? '<div class="r2">' + (bd ? '<span class="bdg">' + bd + '</span>' : '') + st + '</div>' : '') + cs + '</div>';
+        return '<div class="' + cls + '" style="' + tp[idx] + ';min-height:' + sh + 'px"><div class="top">' + (dense ? '' : av(p, 18)) + '<span class="sn' + (p.tier ? ' tr-' + p.tier : '') + '">' + nm + '</span></div><div class="sc">' + fmt(p.chips) + '</div>' + ((bd || st) ? '<div class="r2">' + (bd ? '<span class="bdg">' + bd + '</span>' : '') + st + '</div>' : '') + cs + '</div>';
       }).join('');
       m += '<div class="otable" style="height:' + H0 + 'px"><div class="felt">' + center + '</div>' + seats + '</div>';
       return { main: m, panel: pokerPanel(T) };
